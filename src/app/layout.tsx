@@ -26,6 +26,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  // 아이폰 홈 화면 앱에서 env(safe-area-inset-*)가 실제 값을 갖도록 —
+  // 이게 없으면 iOS가 상황에 따라 안전 영역을 0으로 줘서 바텀 네비
+  // 높이가 들쭉날쭉하거나 홈 인디케이터에 겹친다.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

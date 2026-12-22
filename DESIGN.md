@@ -153,6 +153,10 @@ rounded-2xl border border-border bg-surface px-4 py-3
 
 `src/components/BottomNav.tsx`는 홈/피드/인증/현황판 4개 고정 탭만 가지고, **모든 화면에서 항상 렌더링**된다 — 한때는 화면별로 있다 없다 했는데(마이페이지처럼 바텀 네비가 아예 없는 화면들), 그 화면들에서 다른 곳으로 가려면 매번 "← 홈"부터 눌러야 해서 답답했다. 지금은 어디서든 바텀 네비 4개 중 하나를 바로 누를 수 있고, 그 4개 중 하나가 아닌 화면(마이페이지/시즌 전체 기록/관리자)에 있을 때는 `active`를 안 넘겨서 네비는 뜨되 아무 아이콘도 안 켜진다.
 
+아이폰 홈 화면 앱에서 바텀 네비가 덜컥거리던 문제 때문에 두 가지를 지킨다:
+- **안전 영역**: 네비는 `pb-[env(safe-area-inset-bottom)]`로 홈 인디케이터를 피하는데, 이 값은 `layout.tsx` `viewport`의 `viewportFit: "cover"`가 있어야 제대로 나온다(없으면 iOS가 상황에 따라 0을 줘서 네비 높이가 흔들렸음). `PageShell`의 본문 하단 여백도 같은 값을 더한 `pb-[calc(5rem+env(safe-area-inset-bottom))]`라 마지막 콘텐츠가 네비에 가려지지 않는다.
+- **키보드가 떠 있는 동안 숨김**: 텍스트 입력에 포커스가 있으면 `BottomNav`가 아예 렌더링하지 않는다. iOS는 키보드가 올라올 때 뷰포트를 독특하게 바꿔서 `fixed bottom-0` 요소가 키보드 위로 떠오르거나 튀었다 — 타이핑 중엔 네비를 쓸 일도 없어서 숨기는 쪽이 가장 확실하다.
+
 관리자는 원래 조건부 5번째 탭이었는데, 그 안에 다시 하위 메뉴(`AdminTabs`)가 있어서 다른 탭들과 무게가 안 맞았다 — "가끔 들어가서 더 들여다보는 화면"이라 바텀 네비보다는 헤더의 햄버거 메뉴 쪽이 맞다고 판단해 옮겼다. `AdminTabs`는 그 뒤로 중도하차 요청함/공지사항이 늘면서 한때 5개 탭까지 늘었다가, 성격이 같은 재인증 요청함/중도하차 요청함을 "요청함" 탭 하나로 합쳐(그 안에서 다시 `SegmentedTabs`로 토글) 지금은 4개다.
 
 `src/components/HamburgerMenu.tsx` — `PageHeader`가 항상 렌더링하는 전역 메뉴(`isAdmin` prop만 받음). `bg-black/60` 딤 배경 + 오른쪽에서 슬라이드인하는 `w-64 rounded-l-2xl bg-surface shadow-lg` 드로어(`animate-drawer-in`, `globals.css`) — 오른쪽인 건 헤더의 햄버거 아이콘 자체가 오른쪽에 있어서다(왼쪽에서 열리면 아이콘 위치와 열리는 방향이 안 맞아 어색했음). 열려있는 동안 `document.body.style.overflow = "hidden"`으로 배경 스크롤을 잠근다 (모달과 동일 패턴).

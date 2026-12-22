@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 export type ActiveTab = "home" | "feed" | "certify" | "status";
 
@@ -17,7 +20,59 @@ const ITEMS = [
  * still renders, just with nothing highlighted, since none of the icons
  * actually represents where you are.
  */
+/** Input types that bring up the on-screen keyboard (checkbox/radio/file/etc. don't). */
+const NON_TEXT_INPUT_TYPES = new Set([
+  "checkbox",
+  "radio",
+  "file",
+  "button",
+  "submit",
+  "reset",
+  "range",
+  "color",
+  "image",
+  "hidden",
+]);
+
+function opensKeyboard(el: EventTarget | null): boolean {
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly;
+  if (el instanceof HTMLInputElement) return !el.readOnly && !NON_TEXT_INPUT_TYPES.has(el.type);
+  return el instanceof HTMLElement && el.isContentEditable;
+}
+
+/**
+ * Hidden while a text field has focus. iOS resizes the viewport in its own
+ * way when the keyboard comes up, and a `position: fixed; bottom: 0` nav
+ * either floats up on top of the keyboard or jumps around while it slides
+ * in and out — the nav isn't usable mid-typing anyway, so just get it out
+ * of the way.
+ */
+function useKeyboardOpen() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const handleFocusIn = (e: FocusEvent) => setIsOpen(opensKeyboard(e.target));
+    // focusout fires before focus lands on the next field, so check where
+    // focus actually ended up once it settles — otherwise tabbing from one
+    // field to the next would flash the nav back for a frame.
+    const handleFocusOut = () =>
+      requestAnimationFrame(() => setIsOpen(opensKeyboard(document.activeElement)));
+
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+    };
+  }, []);
+
+  return isOpen;
+}
+
 export function BottomNav({ active }: { active?: ActiveTab }) {
+  const isKeyboardOpen = useKeyboardOpen();
+  if (isKeyboardOpen) return null;
+
   return (
     <nav className="fixed inset-x-0 bottom-0 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
       {ITEMS.map((item) => {

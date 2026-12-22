@@ -44,7 +44,7 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col bg-canvas pb-20">
+    <div className="flex flex-1 flex-col bg-canvas pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">런챌</h1>
 
       <PageHeader
