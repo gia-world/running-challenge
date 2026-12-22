@@ -58,6 +58,14 @@ export function SeasonDropoutSection({
       return;
     }
 
+    // Best-effort — a missed KakaoTalk notification shouldn't affect the
+    // request itself, which already succeeded above.
+    fetch("/api/notify/dropout-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seasonId }),
+    }).catch((err) => console.error("[mypage] notify dropout-request failed:", err));
+
     setRequest(data as DropoutRequest);
     setIsComposing(false);
     setReason("");

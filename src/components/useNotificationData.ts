@@ -111,6 +111,7 @@ export function useNotificationData() {
         { data: rejectedNotifs },
         { data: renewalCandidates },
         pendingReviews,
+        pendingDropouts,
         pendingSettlements,
       ] = await Promise.all([
         announcementsQuery,
@@ -140,6 +141,16 @@ export function useNotificationData() {
               .from("activity_review_requests")
               .select("id, profiles!requested_by(name)")
               .eq("status", "pending")
+              .returns<{ id: string; profiles: { name: string } | null }[]>()
+          : Promise.resolve({ data: [] as { id: string; profiles: { name: string } | null }[] }),
+        // 정산이 끝난 시즌의 요청은 요청함에서도 빠져서 처리할 수 없으니
+        // 여기서도 제외한다 — 안 그러면 팝업이 영영 안 사라진다.
+        isAdmin
+          ? supabase
+              .from("season_dropout_requests")
+              .select("id, profiles!user_id(name), seasons!inner(settled_at)")
+              .eq("status", "pending")
+              .is("seasons.settled_at", null)
               .returns<{ id: string; profiles: { name: string } | null }[]>()
           : Promise.resolve({ data: [] as { id: string; profiles: { name: string } | null }[] }),
         isAdmin
@@ -202,6 +213,11 @@ export function useNotificationData() {
           id: r.id,
           body: `${r.profiles?.name ?? "누군가"}님이 재인증을 요청했어요. 확인해주세요!`,
           href: "/admin/review",
+        })),
+        ...(pendingDropouts.data ?? []).map((r) => ({
+          id: r.id,
+          body: `${r.profiles?.name ?? "누군가"}님이 중도하차를 요청했어요. 확인해주세요!`,
+          href: "/admin/review?type=dropout",
         })),
         ...(pendingSettlements.data ?? []).map((s) => ({
           id: s.id,
