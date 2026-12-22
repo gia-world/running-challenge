@@ -59,10 +59,13 @@ export function OnboardingForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="실명을 입력해주세요"
+          placeholder="예: 홍길동"
           autoFocus
           className="text-center"
         />
+        <p className="text-sm text-ink-secondary">
+          별명이나 영문 이름 말고, 한글 실명을 그대로 입력해주세요.
+        </p>
         {error && <p className="text-sm text-danger">{error}</p>}
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "저장 중..." : "이 이름으로 시작하기"}
@@ -76,7 +79,12 @@ export function OnboardingForm({
       <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-lg font-bold text-ink-strong">
         {currentName}
       </p>
-      <p className="text-base text-ink-secondary mt-4">본인의 실명이 맞나요?</p>
+      <div className="mt-4 flex flex-col gap-1">
+        <p className="text-base text-ink-secondary">본인의 한글 실명이 맞나요?</p>
+        <p className="text-sm text-ink-tertiary">
+          실명이어야 지난 기수 성공 기록을 이어받을 수 있어요.
+        </p>
+      </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
