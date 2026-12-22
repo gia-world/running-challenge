@@ -25,7 +25,7 @@ export function ParticipantToggle({
   initialIsParticipant,
   pendingDropoutRequestId = null,
   maxSettlementAmount = null,
-  hasCertified = false,
+  canRemoveAsMistake = false,
 }: {
   seasonId: string;
   userId: string;
@@ -34,8 +34,8 @@ export function ParticipantToggle({
   pendingDropoutRequestId?: string | null;
   /** The season's own entry fee, when it has one — caps the settlement amount so it can't exceed it. */
   maxSettlementAmount?: number | null;
-  /** 이 시즌에 인정된 인증이 있는지 — 있으면 실제로 참여한 사람이라 "잘못 추가했어요"를 고를 수 없다. */
-  hasCertified?: boolean;
+  /** "잘못 추가했어요"를 보여줄지 — 시즌 첫 주까지, 인정된 인증이 없는 사람만. */
+  canRemoveAsMistake?: boolean;
 }) {
   const router = useRouter();
   const [isParticipant, setIsParticipant] = useState(initialIsParticipant);
@@ -132,7 +132,9 @@ export function ParticipantToggle({
           confirmVariant="danger"
           maxAmount={maxSettlementAmount}
           onConfirm={confirmCancel}
-          onRemoveMistake={hasCertified || pendingDropoutRequestId ? undefined : removeMistake}
+          onRemoveMistake={
+            canRemoveAsMistake && !pendingDropoutRequestId ? removeMistake : undefined
+          }
           onClose={() => setIsCancelling(false)}
         />
       )}

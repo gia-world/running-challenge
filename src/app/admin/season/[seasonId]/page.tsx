@@ -94,6 +94,9 @@ export default async function AdminSeasonDetailPage({
   const canAddParticipant =
     today < joinDeadlineDate || (today === joinDeadlineDate && isBeforeNoonInSeoul());
 
+  // "잘못 추가했어요"는 시즌 첫 주까지만(시작 전 포함) 고를 수 있다.
+  const isFirstWeekOrBefore = today <= seasonWeekRange(season.start_date, 0).end;
+
   // 참여자에게 연장 여부를 묻기 시작하는 마지막 주부터 정산 전까지만
   // "미응답"을 표시한다 — 그 전에는 아직 물어보지 않았으니 당연히 비어 있다.
   const lastWeekIndex = seasonWeekIndexForDate(season.start_date, season.end_date) ?? 0;
@@ -291,7 +294,9 @@ export default async function AdminSeasonDetailPage({
                     initialIsParticipant={isParticipant}
                     pendingDropoutRequestId={dropout?.status === "pending" ? dropout.id : null}
                     maxSettlementAmount={hasFees ? entryFee : null}
-                    hasCertified={weeks.some((week) => week.achieved > 0)}
+                    canRemoveAsMistake={
+                      isFirstWeekOrBefore && weeks.every((week) => week.achieved === 0)
+                    }
                   />
                 )}
               </div>
