@@ -116,7 +116,10 @@ export function StatusBoard({
     }))
     .sort((a, b) => {
       if (badgeSortKey === "count")
-        return b.badges.length - a.badges.length || a.name.localeCompare(b.name);
+        // By the underlying 완주 count, not the number of stickers — five
+        // medals collapse into one trophy, so 53회 (🐲🐲🎖🎖🎖, 5 stickers)
+        // would otherwise rank below 24회 (🏆🏆🏆🏆🎖🎖🎖🎖, 8 stickers).
+        return b.completedCount - a.completedCount || a.name.localeCompare(b.name);
       return a.name.localeCompare(b.name);
     });
 

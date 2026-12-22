@@ -1,6 +1,7 @@
 export type Badge = { emoji: string; label: string; criteria: string };
 
-// Ascending order — the case a member's badge row is built from.
+// Ascending order — the order the "?" info sheet lists them in (a member's
+// own badge row is drawn highest tier first; see earnedBadges).
 export const BADGE_CATALOG: Badge[] = [
   {
     emoji: "🌱",
@@ -21,7 +22,8 @@ export const BADGE_CATALOG: Badge[] = [
 ];
 
 /**
- * Every badge a member currently holds, lowest tier first — same-tier
+ * Every badge a member currently holds, highest tier first (🐲🏆🎖, the
+ * order the crew's hand-kept sticker sheet always used) — same-tier
  * badges stack (4 completed seasons = four medals) until five of a tier
  * convert into one of the next (a fifth medal becomes a trophy instead of
  * a fifth medal, mirroring a real medal case). Only seasons that have
@@ -41,9 +43,9 @@ export function earnedBadges(completedSeasonCount: number, hasParticipated: bool
   const trophies = Math.floor(afterDragons / 5);
   const medals = afterDragons % 5;
 
-  for (let i = 0; i < medals; i++) earned.push(BADGE_CATALOG[1]);
-  for (let i = 0; i < trophies; i++) earned.push(BADGE_CATALOG[2]);
   for (let i = 0; i < dragons; i++) earned.push(BADGE_CATALOG[3]);
+  for (let i = 0; i < trophies; i++) earned.push(BADGE_CATALOG[2]);
+  for (let i = 0; i < medals; i++) earned.push(BADGE_CATALOG[1]);
 
   return earned;
 }
