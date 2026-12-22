@@ -1,5 +1,4 @@
 import { WEEKLY_GOAL } from "./week";
-import { formatWon } from "./format";
 import type { WeekStat } from "./seasonStats";
 
 export type ParticipantSettlement = {
@@ -117,48 +116,4 @@ export function computeSeasonSettlements(
 
   const prizeShare = computePrizeShare(Array.from(byUserId.values()), entryFee);
   return { byUserId, prizeShare };
-}
-
-export type MoneyToSettle = {
-  /** 관리자가 이 사람에게 보낼 돈. */
-  toSend: number;
-  /** 관리자가 이 사람에게서 받을 돈(벌금). */
-  toReceive: number;
-  /** toSend가 무엇으로 이뤄졌는지 — 예: "환급 24,000원 + 상금 3,000원". */
-  sendDetail: string;
-  isRenewing: boolean;
-};
-
-/**
- * 한 사람의 정산을 "실제로 오가는 돈"으로 바꾼다. 연장한 사람은 참가비가
- * 다음 시즌으로 넘어가니 상금만 보내고, 못 돌려받는 몫은 벌금으로 받는다.
- * 연장하지 않은 사람은 환급액과 상금을 한 번에 보내고 받을 돈은 없다.
- */
-export function computeMoneyToSettle(
-  settlement: ParticipantSettlement,
-  prizeShare: number,
-  entryFee: number,
-  { isRenewing, isDroppedOut }: { isRenewing: boolean; isDroppedOut: boolean },
-): MoneyToSettle {
-  const prize = settlement.isCompleted ? prizeShare : 0;
-
-  if (isRenewing) {
-    return {
-      toSend: prize,
-      toReceive: Math.max(entryFee - settlement.refund, 0),
-      sendDetail: "상금",
-      isRenewing,
-    };
-  }
-
-  return {
-    toSend: settlement.refund + prize,
-    toReceive: 0,
-    sendDetail: isDroppedOut
-      ? "중도하차 정산액"
-      : prize > 0
-        ? `환급 ${formatWon(settlement.refund)} + 상금 ${formatWon(prize)}`
-        : "환급",
-    isRenewing,
-  };
 }

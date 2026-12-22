@@ -32,7 +32,7 @@
 ### 1. Supabase 프로젝트 준비
 
 1. [supabase.com](https://supabase.com) 에서 프로젝트 생성
-2. `supabase/migrations/` 아래 `0001`~`0034`를 **번호 순서대로** SQL Editor에서 실행
+2. `supabase/migrations/` 아래 `0001`~`0013`을 **번호 순서대로** SQL Editor에서 실행
    - `0005_teams_and_seasons.sql`은 스키마를 크게 바꿉니다: `profiles.role`을 없애고
      `team_memberships.role`로 옮기고, `activities.photo_url`을 `activity_photos` 테이블로
      옮기고, 팀/시즌 테이블을 새로 만듭니다. 기존에 팀원·인증 데이터가 있어도 안전하게
@@ -83,8 +83,6 @@
      데 씁니다). 본인 것만 select/insert/update 가능하고, 다른 사람 토큰을
      읽는 건 서버 쪽 service_role
      코드(`src/app/api/notify/*`)만 할 수 있어요.
-   - `0034_season_settlement_payments.sql`은 정산 후 "송금 완료"/"입금 확인 완료" 체크를
-     저장하는 테이블입니다. 실행하기 전에도 관리자 화면은 열리지만 체크가 저장되지 않습니다.
 3. [developers.kakao.com](https://developers.kakao.com) 에서 앱 등록 후 REST API 키 발급
 4. Supabase Dashboard → Authentication → Providers → Kakao 활성화, REST API 키(Client ID)와 Client Secret 입력
 5. Kakao 개발자 콘솔의 Redirect URI에 `https://<your-project>.supabase.co/auth/v1/callback` 등록
