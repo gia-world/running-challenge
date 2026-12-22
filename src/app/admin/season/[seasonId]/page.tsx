@@ -2,10 +2,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireTeamViewer } from "@/lib/viewer";
 import { computeSeasonWeeklyStats, emptyMemberSeasonStats } from "@/lib/seasonStats";
-import { computeSeasonSettlements } from "@/lib/settlement";
-import { formatKoreanDate, formatWon } from "@/lib/format";
+import { computeMoneyToSettle, computeSeasonSettlements } from "@/lib/settlement";
+import { formatKoreanDate } from "@/lib/format";
 import { isBeforeNoonInSeoul, todayInSeoul, yesterdayInSeoul } from "@/lib/week";
-import { seasonParticipantJoinDeadlineDate, seasonWeekCount } from "@/lib/season";
+import {
+  seasonParticipantJoinDeadlineDate,
+  seasonWeekCount,
+  seasonWeekIndexForDate,
+  seasonWeekRange,
+} from "@/lib/season";
 import { computeSeasonStatus } from "@/lib/seasonStatus";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionTitle } from "@/components/SectionTitle";
@@ -13,6 +18,7 @@ import { BackLink } from "@/components/BackLink";
 import { ParticipantToggle } from "./ParticipantToggle";
 import { SeasonFeeForm } from "./SeasonFeeForm";
 import { SettleSeasonButton } from "./SettleSeasonButton";
+import { SettlementSummary } from "./SettlementSummary";
 
 type Member = {
   id: string;
@@ -88,6 +94,21 @@ export default async function AdminSeasonDetailPage({
   const joinDeadlineDate = seasonParticipantJoinDeadlineDate(season.start_date);
   const canAddParticipant =
     today < joinDeadlineDate || (today === joinDeadlineDate && isBeforeNoonInSeoul());
+
+  // 참여자에게 연장 여부를 묻기 시작하는 마지막 주부터 정산 전까지만
+  // "미응답"을 표시한다 — 그 전에는 아직 물어보지 않았으니 당연히 비어 있다.
+  const lastWeekIndex = seasonWeekIndexForDate(season.start_date, season.end_date) ?? 0;
+  const isRenewalOpen =
+    status !== "closed" && today >= seasonWeekRange(season.start_date, lastWeekIndex).start;
+
+  const { data: payments } =
+    status === "closed"
+      ? await supabase
+          .from("season_settlement_payments")
+          .select("user_id")
+          .eq("season_id", season.id)
+      : { data: null };
+  const paidUserIds = new Set((payments ?? []).map((p) => p.user_id));
 
   let hasPendingReviewRequests = false;
   if (status === "settling") {
@@ -215,18 +236,8 @@ export default async function AdminSeasonDetailPage({
           const dropout = dropoutByUserId.get(member.id);
           const weeks = (weeklyStats.get(member.id) ?? emptyMemberSeasonStats(weekCount)).weeks;
           const settlement = settlements.get(member.id);
-          const total = settlement
-            ? settlement.refund + (settlement.isCompleted ? prizeShare : 0)
-            : 0;
-          const isRenewing = renewalByUserId.get(member.id) === true;
-          const unpaidAmount = settlement ? Math.max(entryFee - settlement.refund, 0) : 0;
-          const amountToSend = settlement
-            ? isRenewing
-              ? settlement.isCompleted
-                ? prizeShare
-                : 0
-              : total
-            : 0;
+          const hasNotAnsweredRenewal =
+            isRenewalOpen && isParticipant && renewalByUserId.get(member.id) == null;
           return (
             <li
               key={member.id}
@@ -234,11 +245,16 @@ export default async function AdminSeasonDetailPage({
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-ink-strong">{member.name}</span>
                     {dropout?.status === "pending" && (
                       <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-sm font-medium text-warning">
                         중도하차 검토중
+                      </span>
+                    )}
+                    {hasNotAnsweredRenewal && (
+                      <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-sm font-medium text-warning">
+                        연장 미응답
                       </span>
                     )}
                     {isDroppedOut(member.id) && (
@@ -273,44 +289,27 @@ export default async function AdminSeasonDetailPage({
                     initialIsParticipant={isParticipant}
                     pendingDropoutRequestId={dropout?.status === "pending" ? dropout.id : null}
                     maxSettlementAmount={hasFees ? entryFee : null}
+                    hasCertified={weeks.some((week) => week.achieved > 0)}
                   />
                 )}
               </div>
 
               {settlement && (
-                <div className="flex flex-col gap-1 rounded-lg bg-subtle px-3 py-2 text-base">
-                  {isRenewing ? (
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-ink-secondary">
-                        다음 시즌 연장 (참가비 {formatWon(entryFee)} 이월)
-                      </span>
-                      <span className="font-semibold text-ink-strong">
-                        {amountToSend > 0
-                          ? `상금 ${formatWon(amountToSend)} 송금`
-                          : unpaidAmount > 0
-                            ? `벌금 ${formatWon(unpaidAmount)} 입금 필요`
-                            : "주고받을 금액 없음"}
-                      </span>
-                    </div>
-                  ) : settlement.isCompleted && prizeShare > 0 ? (
-                    <div className="flex items-center justify-between">
-                      <span className="text-ink-secondary">
-                        환급 {formatWon(settlement.refund)} + 상금 {formatWon(prizeShare)}
-                      </span>
-                      <span className="font-semibold text-ink-strong">= {formatWon(total)}</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <span className="text-ink-secondary">총 환급액</span>
-                      <span className="font-semibold text-ink-strong">{formatWon(total)}</span>
-                    </div>
-                  )}
-                  <span className="text-ink-secondary">
-                    {member.bank_name && member.bank_account_number
+                <SettlementSummary
+                  seasonId={season.id}
+                  userId={member.id}
+                  money={computeMoneyToSettle(settlement, prizeShare, entryFee, {
+                    isRenewing: renewalByUserId.get(member.id) === true,
+                    isDroppedOut: isDroppedOut(member.id),
+                  })}
+                  isFinal={status === "closed"}
+                  isPaid={paidUserIds.has(member.id)}
+                  account={
+                    member.bank_name && member.bank_account_number
                       ? `${member.bank_name} ${member.bank_account_number}`
-                      : "계좌 미등록"}
-                  </span>
-                </div>
+                      : null
+                  }
+                />
               )}
             </li>
           );
