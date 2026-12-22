@@ -14,6 +14,9 @@ import { SettlementSheet } from "@/components/SettlementSheet";
  * pending dropout request, confirming here resolves that request
  * (approved) instead of creating a second, stray one; otherwise this
  * cancellation IS the (admin-initiated) dropout decision.
+ *
+ * 단, 잘못 추가한 사람을 빼는 건 중도하차가 아니다 — 시트에서 "잘못
+ * 추가했어요"를 고르면 정산 기록을 남기지 않아서 상금에 영향이 없다.
  */
 export function ParticipantToggle({
   seasonId,
@@ -22,6 +25,7 @@ export function ParticipantToggle({
   initialIsParticipant,
   pendingDropoutRequestId = null,
   maxSettlementAmount = null,
+  canRemoveAsMistake = false,
 }: {
   seasonId: string;
   userId: string;
@@ -30,6 +34,8 @@ export function ParticipantToggle({
   pendingDropoutRequestId?: string | null;
   /** The season's own entry fee, when it has one — caps the settlement amount so it can't exceed it. */
   maxSettlementAmount?: number | null;
+  /** "잘못 추가했어요"를 보여줄지 — 시즌 첫 주까지, 인정된 인증이 없는 사람만. */
+  canRemoveAsMistake?: boolean;
 }) {
   const router = useRouter();
   const [isParticipant, setIsParticipant] = useState(initialIsParticipant);
@@ -83,6 +89,22 @@ export function ParticipantToggle({
     router.refresh();
   }
 
+  /** 잘못 추가한 사람은 중도하차가 아니니, 정산 기록 없이 참여만 지운다. */
+  async function removeMistake() {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("season_memberships")
+      .delete()
+      .eq("season_id", seasonId)
+      .eq("user_id", userId);
+
+    if (error) return "참여 취소에 실패했어요. 다시 시도해주세요.";
+
+    setIsParticipant(false);
+    setIsCancelling(false);
+    router.refresh();
+  }
+
   if (!isParticipant) {
     return (
       <Button size="pill" onClick={addParticipant} disabled={isSubmitting}>
@@ -110,6 +132,9 @@ export function ParticipantToggle({
           confirmVariant="danger"
           maxAmount={maxSettlementAmount}
           onConfirm={confirmCancel}
+          onRemoveMistake={
+            canRemoveAsMistake && !pendingDropoutRequestId ? removeMistake : undefined
+          }
           onClose={() => setIsCancelling(false)}
         />
       )}

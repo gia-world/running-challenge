@@ -53,11 +53,7 @@ export async function autoSettleTeamSeasons(
     const hasPendingDropoutRequests = (pendingDropoutRequests ?? []).length > 0;
 
     if (!hasPendingReviewRequests && !hasPendingDropoutRequests) {
-      await supabase
-        .from("seasons")
-        .update({ settled_at: new Date().toISOString() })
-        .eq("id", season.id);
-      await autoCreateNextSeason(supabase, teamId, season);
+      await settleSeason(supabase, teamId, season);
       continue;
     }
 
@@ -101,7 +97,36 @@ type SettledSeason = {
 };
 
 /**
- * 자동 정산 직후, 팀이 "다음 시즌 자동 생성"을 켜뒀으면(teams.
+ * 시즌을 정산 완료로 바꾸고, 이어서 다음 시즌 자동 생성까지 처리한다 —
+ * 자동 정산과 관리자의 "정산완료" 버튼이 함께 쓴다. settled_at이 비어
+ * 있을 때만 바꾸고 실제로 바뀐 경우에만 다음 시즌을 만들어서, 크론과
+ * 관리자가 동시에 정산해도 시즌이 두 번 만들어지지 않는다.
+ * 이 호출이 정산을 완료했으면 true.
+ */
+export async function settleSeason(
+  supabase: SupabaseClient,
+  teamId: string,
+  season: SettledSeason,
+): Promise<boolean> {
+  const { data: settled, error } = await supabase
+    .from("seasons")
+    .update({ settled_at: new Date().toISOString() })
+    .eq("id", season.id)
+    .is("settled_at", null)
+    .select("id");
+
+  if (error) {
+    console.error("[autoSettle] settling season failed:", error.message);
+    return false;
+  }
+  if (!settled || settled.length === 0) return false;
+
+  await autoCreateNextSeason(supabase, teamId, season);
+  return true;
+}
+
+/**
+ * 정산 직후, 팀이 "다음 시즌 자동 생성"을 켜뒀으면(teams.
  * auto_create_next_season) 방금 끝난 시즌 바로 다음 날부터 같은 기간
  * 길이로 새 시즌을 만들고, 참가비/환급 단가도 그대로 물려받는다.
  * 자동연장(renew_next_season=true)한 참여자도 SeasonForm의 "자동 연장

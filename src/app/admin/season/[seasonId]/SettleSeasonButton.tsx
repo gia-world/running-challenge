@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/Button";
+import { settleSeasonManually } from "./actions";
 
 export function SettleSeasonButton({
   seasonId,
@@ -34,13 +34,9 @@ export function SettleSeasonButton({
     setIsSubmitting(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error: updateError } = await supabase
-      .from("seasons")
-      .update({ settled_at: new Date().toISOString() })
-      .eq("id", seasonId);
+    const { ok } = await settleSeasonManually(seasonId).catch(() => ({ ok: false }));
 
-    if (updateError) {
+    if (!ok) {
       setError("처리에 실패했어요. 다시 시도해주세요.");
       setIsSubmitting(false);
       return;

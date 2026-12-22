@@ -5,7 +5,12 @@ import { computeSeasonWeeklyStats, emptyMemberSeasonStats } from "@/lib/seasonSt
 import { computeSeasonSettlements } from "@/lib/settlement";
 import { formatKoreanDate, formatWon } from "@/lib/format";
 import { isBeforeNoonInSeoul, todayInSeoul, yesterdayInSeoul } from "@/lib/week";
-import { seasonParticipantJoinDeadlineDate, seasonWeekCount } from "@/lib/season";
+import {
+  seasonParticipantJoinDeadlineDate,
+  seasonWeekCount,
+  seasonWeekIndexForDate,
+  seasonWeekRange,
+} from "@/lib/season";
 import { computeSeasonStatus } from "@/lib/seasonStatus";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionTitle } from "@/components/SectionTitle";
@@ -88,6 +93,15 @@ export default async function AdminSeasonDetailPage({
   const joinDeadlineDate = seasonParticipantJoinDeadlineDate(season.start_date);
   const canAddParticipant =
     today < joinDeadlineDate || (today === joinDeadlineDate && isBeforeNoonInSeoul());
+
+  // "잘못 추가했어요"는 시즌 첫 주까지만(시작 전 포함) 고를 수 있다.
+  const isFirstWeekOrBefore = today <= seasonWeekRange(season.start_date, 0).end;
+
+  // 참여자에게 연장 여부를 묻기 시작하는 마지막 주부터 정산 전까지만
+  // "미응답"을 표시한다 — 그 전에는 아직 물어보지 않았으니 당연히 비어 있다.
+  const lastWeekIndex = seasonWeekIndexForDate(season.start_date, season.end_date) ?? 0;
+  const isRenewalOpen =
+    status !== "closed" && today >= seasonWeekRange(season.start_date, lastWeekIndex).start;
 
   let hasPendingReviewRequests = false;
   if (status === "settling") {
@@ -227,6 +241,8 @@ export default async function AdminSeasonDetailPage({
                 : 0
               : total
             : 0;
+          const hasNotAnsweredRenewal =
+            isRenewalOpen && isParticipant && renewalByUserId.get(member.id) == null;
           return (
             <li
               key={member.id}
@@ -234,11 +250,16 @@ export default async function AdminSeasonDetailPage({
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-ink-strong">{member.name}</span>
                     {dropout?.status === "pending" && (
                       <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-sm font-medium text-warning">
                         중도하차 검토중
+                      </span>
+                    )}
+                    {hasNotAnsweredRenewal && (
+                      <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-sm font-medium text-warning">
+                        연장 미응답
                       </span>
                     )}
                     {isDroppedOut(member.id) && (
@@ -273,6 +294,9 @@ export default async function AdminSeasonDetailPage({
                     initialIsParticipant={isParticipant}
                     pendingDropoutRequestId={dropout?.status === "pending" ? dropout.id : null}
                     maxSettlementAmount={hasFees ? entryFee : null}
+                    canRemoveAsMistake={
+                      isFirstWeekOrBefore && weeks.every((week) => week.achieved === 0)
+                    }
                   />
                 )}
               </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { Radio } from "@/components/Radio";
 import { Textarea } from "@/components/Textarea";
 import { BottomSheet } from "@/components/BottomSheet";
 import { formatWon } from "@/lib/format";
@@ -22,6 +23,7 @@ export function SettlementSheet({
   confirmVariant = "primary",
   maxAmount = null,
   onConfirm,
+  onRemoveMistake,
   onClose,
 }: {
   title: string;
@@ -39,14 +41,22 @@ export function SettlementSheet({
   maxAmount?: number | null;
   /** Return an error message to show and keep the sheet open; return nothing on success (the caller closes/refreshes). */
   onConfirm: (settlementAmount: number | null, adminNote: string | null) => Promise<string | void>;
+  /** 넘기면 "잘못 추가했어요" 선택지가 함께 나온다 — 금액 없이 참여만 지우는 경우. */
+  onRemoveMistake?: () => Promise<string | void>;
   onClose: () => void;
 }) {
   const [settlementAmount, setSettlementAmount] = useState("");
   const [adminNote, setAdminNote] = useState("");
+  const [isMistake, setIsMistake] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleConfirm() {
+    if (isMistake && onRemoveMistake) {
+      await submit(onRemoveMistake);
+      return;
+    }
+
     const trimmed = settlementAmount.trim();
     const amount = trimmed ? Number(trimmed) : null;
     if (trimmed && (Number.isNaN(amount) || (amount ?? 0) < 0)) {
@@ -57,10 +67,14 @@ export function SettlementSheet({
       setError(`정산액은 참가비(${formatWon(maxAmount)})를 넘을 수 없어요.`);
       return;
     }
+    await submit(() => onConfirm(amount, adminNote.trim() || null));
+  }
+
+  async function submit(action: () => Promise<string | void>) {
     setIsSubmitting(true);
     setError(null);
 
-    const errorMessage = await onConfirm(amount, adminNote.trim() || null);
+    const errorMessage = await action();
     if (errorMessage) {
       setError(errorMessage);
       setIsSubmitting(false);
@@ -72,21 +86,53 @@ export function SettlementSheet({
       <div className="flex flex-col gap-3">
         <div>
           <h2 className="text-lg font-bold text-ink-strong">{title}</h2>
-          <p className="mt-1 text-base text-ink-secondary">{description}</p>
+          <p className="mt-1 text-base text-ink-secondary">
+            {isMistake
+              ? "정산 없이 참여자에서만 빼요. 받은 참가비가 있으면 직접 돌려주세요."
+              : description}
+          </p>
         </div>
-        <Input
-          type="number"
-          label="정산액 (원, 비워두면 정산 없음)"
-          value={settlementAmount}
-          onChange={(e) => setSettlementAmount(e.target.value)}
-          placeholder="예: 30000"
-        />
-        <Textarea
-          value={adminNote}
-          onChange={setAdminNote}
-          placeholder="메모 (선택)"
-          maxLength={200}
-        />
+        {onRemoveMistake && (
+          <div className="flex flex-col items-start gap-2">
+            <Radio
+              checked={!isMistake}
+              onChange={() => {
+                setIsMistake(false);
+                setError(null);
+              }}
+              disabled={isSubmitting}
+            >
+              중간에 그만둬요
+            </Radio>
+            <Radio
+              checked={isMistake}
+              onChange={() => {
+                setIsMistake(true);
+                setError(null);
+              }}
+              disabled={isSubmitting}
+            >
+              잘못 추가했어요
+            </Radio>
+          </div>
+        )}
+        {!isMistake && (
+          <>
+            <Input
+              type="number"
+              label="정산액 (원, 비워두면 정산 없음)"
+              value={settlementAmount}
+              onChange={(e) => setSettlementAmount(e.target.value)}
+              placeholder="예: 30000"
+            />
+            <Textarea
+              value={adminNote}
+              onChange={setAdminNote}
+              placeholder="메모 (선택)"
+              maxLength={200}
+            />
+          </>
+        )}
         {error && <p className="text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
           <Button
